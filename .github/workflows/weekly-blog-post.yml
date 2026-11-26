@@ -19,15 +19,17 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Instalar dependências
-        run: npm install @google/generative-ai google-trends-api
+        run: npm install @google/generative-ai google-trends-api @anthropic-ai/sdk
         working-directory: .github/scripts
 
       - name: Gerar post com Gemini + Google Trends
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # Se este secret existir, o post é escrito pelo Claude; se não, pelo Gemini.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: node .github/scripts/gerar-post.js
 
       - name: Commit e push do post
@@ -65,3 +67,23 @@ jobs:
             --data-urlencode "text=$MENSAGEM" \
             --data-urlencode "apikey=$APIKEY"
           echo "Aviso de WhatsApp enviado."
+
+      # Se algo falhar (ex.: créditos do Gemini acabaram), avisa em vez de falhar em silêncio
+      - name: Avisar falha no WhatsApp (CallMeBot)
+        if: failure()
+        env:
+          PHONE:  ${{ secrets.WHATSAPP_PHONE }}
+          APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$PHONE" ] || [ -z "$APIKEY" ]; then
+            echo "WHATSAPP_PHONE ou CALLMEBOT_APIKEY não configurados — pulando aviso."
+            exit 0
+          fi
+          MOTIVO="${MOTIVO_FALHA:-erro na automação}"
+          MENSAGEM="⚠️ Blog Benesse: o post da semana NÃO foi publicado. Motivo: $MOTIVO. Detalhes: $RUN_URL"
+          curl -s -G "https://api.callmebot.com/whatsapp.php" \
+            --data-urlencode "phone=$PHONE" \
+            --data-urlencode "text=$MENSAGEM" \
+            --data-urlencode "apikey=$APIKEY"
+          echo "Aviso de falha enviado."

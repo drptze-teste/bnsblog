@@ -98,6 +98,28 @@ function assuntoDe(texto) {
   return null; // assunto genérico
 }
 
+const PROVEDOR = process.env.ANTHROPIC_API_KEY ? 'da Anthropic (Claude)' : 'do Gemini';
+
+// Página de serviço do site principal para cada assunto (link interno blog → site).
+// Conferidas no ar (HTTP 200) em 26/11/2026.
+const SITE = 'https://www.benessegestaoesportiva.com.br';
+const PAGINA_SERVICO = {
+  nr1:           { url: `${SITE}/promocao-da-saude-nas-empresas`, nome: 'promoção da saúde nas empresas' },
+  burnout:       { url: `${SITE}/solucoes/para-empresas/wellness-corporativo`, nome: 'programa de wellness corporativo' },
+  massagem:      { url: `${SITE}/quick-massage-empresas`, nome: 'quick massage para empresas' },
+  ginastica:     { url: `${SITE}/empresa-ginastica-laboral`, nome: 'ginástica laboral' },
+  socioesportiv: { url: `${SITE}/eventos-esportivos-corporativos`, nome: 'eventos esportivos corporativos' },
+  exercicio:     { url: `${SITE}/atividade-fisica-empresa`, nome: 'atividade física na empresa' },
+  spa:           { url: `${SITE}/gestao-spa`, nome: 'gestão de spa' },
+  academia:      { url: `${SITE}/assessoria-esportiva-condominios`, nome: 'assessoria esportiva para condomínios' },
+  recreacao:     { url: `${SITE}/solucoes/para-condominios/recreacao-no-condominio`, nome: 'recreação no condomínio' },
+  ergonomia:     { url: `${SITE}/ginastica-laboral-ergonomia`, nome: 'ginástica laboral e ergonomia' },
+  evento:        { url: `${SITE}/eventos-esportivos-corporativos`, nome: 'eventos esportivos corporativos' },
+  palestra:      { url: `${SITE}/palestras-sipat`, nome: 'palestras para SIPAT' },
+  bemestar:      { url: `${SITE}/solucoes/para-empresas/wellness-corporativo`, nome: 'programa de wellness corporativo' },
+};
+const paginaServico = (assunto) => PAGINA_SERVICO[assunto] || PAGINA_SERVICO.bemestar;
+
 // Lê os títulos dos últimos N posts publicados (mais recentes primeiro)
 function lerPostsRecentes(n = 3) {
   try {
@@ -203,17 +225,30 @@ function queryPubMed(tema) {
   return 'workplace health physical activity employees';
 }
 
-function httpsGet(url, json) {
+function httpsGetUmaVez(url, json) {
   return new Promise((resolve, reject) => {
-    https.get(url, { headers: { 'User-Agent': 'benesse-blog/1.0' } }, (res) => {
+    https.get(url, { headers: { 'User-Agent': 'benesse-blog/1.0 (blog.benessegestaoesportiva.com.br)', Accept: json ? 'application/json' : 'text/plain' }, timeout: 30000 }, (res) => {
       let data = '';
       res.on('data', (c) => (data += c));
       res.on('end', () => {
+        if (res.statusCode !== 200) return reject(new Error(`HTTP ${res.statusCode}`));
         try { resolve(json ? JSON.parse(data) : data); }
-        catch (e) { reject(e); }
+        catch (e) { reject(new Error(`resposta não é JSON (${data.slice(0, 60).replace(/\s+/g, ' ')})`)); }
       });
-    }).on('error', reject);
+    }).on('timeout', function () { this.destroy(new Error('timeout')); }).on('error', reject);
   });
+}
+
+// O NCBI às vezes devolve uma página HTML de erro/limite: tenta de novo com espera.
+async function httpsGet(url, json) {
+  for (let tentativa = 1; ; tentativa++) {
+    try { return await httpsGetUmaVez(url, json); }
+    catch (e) {
+      if (tentativa >= 3) throw e;
+      console.log(`PubMed: ${e.message} — nova tentativa em ${tentativa * 5}s`);
+      await new Promise((r) => setTimeout(r, tentativa * 5000));
+    }
+  }
 }
 
 async function buscarEstudoPubMed(tema) {
@@ -291,6 +326,8 @@ async function main() {
 
   console.log(`\nSemana: ${semana} | Assunto recente: ${recentes.map(assuntoDe).join(',') || '—'}`);
   console.log(`Tema escolhido: ${temaDestaque} (assunto: ${assuntoDe(temaDestaque) || 'genérico'})`);
+  const servico = paginaServico(assuntoDe(temaDestaque));
+  console.log(`Página de serviço: ${servico.url}`);
 
   // ── Fotos: a CAPA casa com o assunto do post; inlines variados ───────────────
   const assuntoFoto = assuntoDe(temaDestaque);
@@ -312,12 +349,10 @@ async function main() {
     console.log('Sem estudo PubMed — gerando post sem âncora de pesquisa.');
   }
 
-  // ── Gemini ──────────────────────────────────────────────────────────────────
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    systemInstruction: 'Você é o editor de conteúdo do Blog da Benesse Gestão Esportiva, empresa especializada em eventos corporativos de bem-estar, quick massagem, palestras sobre qualidade de vida, NR-1, gestão de spa e gestão de academias de condomínio. A Benesse também atua com recreação infantil e é a contratante oficial dos funcionários que gerencia. Escreva sempre em português brasileiro, com tom profissional mas acessível, como se estivesse explicando para um gestor de RH ou síndico de condomínio. Siga exatamente o formato pedido pelo usuário.',
-  });
+  // ── Modelo de IA (Claude ou Gemini) ─────────────────────────────────────────
+  const SYSTEM_PROMPT = 'Você é o editor de conteúdo do Blog da Benesse Gestão Esportiva, empresa especializada em eventos corporativos de bem-estar, quick massagem, palestras sobre qualidade de vida, NR-1, gestão de spa e gestão de academias de condomínio. A Benesse também atua com recreação infantil e é a contratante oficial dos funcionários que gerencia. Escreva sempre em português brasileiro, com tom profissional mas acessível, como se estivesse explicando para um gestor de RH ou síndico de condomínio. Siga exatamente o formato pedido pelo usuário.';
+  const model = process.env.ANTHROPIC_API_KEY ? null : new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
+    .getGenerativeModel({ model: 'gemini-2.5-flash', systemInstruction: SYSTEM_PROMPT });
 
   const recentesTxt = recentes.length ? recentes.map(t => `- ${t}`).join('\n') : '- (nenhuma)';
 
@@ -348,7 +383,8 @@ REGRAS DO TÍTULO (críticas):
 - Máx. ~12 palavras, específico, original. Nunca genérico nem igual aos títulos recentes.
 
 Links obrigatórios — insira naturalmente no texto em pelo menos 3 pontos diferentes:
-- Site: [Benesse Gestão Esportiva](https://www.benessegestaoesportiva.com.br) — ao mencionar a empresa pela primeira vez e na conclusão
+- Site: [Benesse Gestão Esportiva](https://www.benessegestaoesportiva.com.br) — ao mencionar a empresa pela primeira vez
+- Página do serviço: [${servico.nome}](${servico.url}) — na conclusão, no convite para conhecer o serviço (texto do link natural, em português)
 - Instagram: [@benessegestaoesportiva](https://instagram.com/benessegestaoesportiva) — em 1 dica ou callout no meio do texto
 - Exemplo de callout: > 💡 Acompanhe dicas de bem-estar corporativo no nosso Instagram: [@benessegestaoesportiva](https://instagram.com/benessegestaoesportiva)
 
@@ -361,6 +397,30 @@ Regras obrigatórias:
 - Use Markdown: ## para títulos, **negrito**, *itálico*, listas com - ou números
 - Tom: editorial e profissional, mas acessível — como um bom artigo para gestores de RH, síndicos e diretores, não um manual de "passos"
 - Sempre chame a empresa de "Benesse Gestão Esportiva" (nunca abreviar para "BNS" no texto do artigo)`;
+
+  // Claude (Anthropic) quando o secret ANTHROPIC_API_KEY existir; senão, Gemini como antes.
+  async function gerarComClaude() {
+    const mod = require('@anthropic-ai/sdk');
+    const Anthropic = mod.default || mod;
+    const client = new Anthropic(); // lê ANTHROPIC_API_KEY do ambiente; o SDK já repete 429/5xx
+    console.log('\nChamando Claude (claude-opus-5-5)...');
+    // streaming: o raciocínio do modelo também conta no max_tokens, então damos folga sem risco de timeout
+    const resp = await client.beta.messages.stream({
+      model: 'claude-opus-5-5',
+      max_tokens: 48000,
+      output_config: { effort: 'high' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default', // se o modelo recusar, o próprio servidor tenta outro modelo
+      system: SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: userPrompt }],
+    }).finalMessage();
+    if (resp.stop_reason === 'refusal') throw new Error('Claude recusou o pedido (refusal)');
+    if (resp.stop_reason === 'max_tokens') throw new Error('Claude atingiu o limite de tamanho do texto (max_tokens)');
+    const texto = resp.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
+    if (!texto.trim()) throw new Error('Claude devolveu resposta vazia');
+    console.log(`Tokens: entrada ${resp.usage.input_tokens}, saída ${resp.usage.output_tokens}`);
+    return texto;
+  }
 
   async function gerarComRetry(tentativa = 1) {
     try {
@@ -380,14 +440,15 @@ Regras obrigatórias:
     }
   }
 
-  const bruto = await gerarComRetry();
+  const bruto = process.env.ANTHROPIC_API_KEY ? await gerarComClaude() : await gerarComRetry();
 
   // ── Montar post final ───────────────────────────────────────────────────────
   const limpaAspas = (s) => s.replace(/^["']|["']$/g, '').replace(/"/g, '').trim();
 
-  const mTitulo = bruto.match(/TITULO:\s*(.+)/i);
-  const mResumo = bruto.match(/RESUMO:\s*(.+)/i);
-  const mCorpo  = bruto.match(/CORPO:\s*([\s\S]*)$/i);
+  // aceita rótulos com ou sem negrito (TITULO: / **TITULO:**)
+  const mTitulo = bruto.match(/\**TITULO:\**\s*(.+)/i);
+  const mResumo = bruto.match(/\**RESUMO:\**\s*(.+)/i);
+  const mCorpo  = bruto.match(/\**CORPO:\**\s*([\s\S]*)$/i);
 
   const titulo = mTitulo ? limpaAspas(mTitulo[1]) : temaDestaque;
   const resumo = mResumo ? limpaAspas(mResumo[1]) : `Novidades sobre ${temaDestaque} da Benesse Gestão Esportiva.`;
@@ -399,6 +460,7 @@ Regras obrigatórias:
     .replace(/^\s*RESUMO:.*$/gim, '')
     .replace(/^\s*CORPO:\s*$/gim, '')
     .replace(/^\s*hashtags?:.*$/gim, '')
+    .replace(/\{\{|\{%/g, (m) => m.split('').join(' ')) // evita quebrar o build do Jekyll (Liquid)
     .trim();
 
   // Inserir fotos
@@ -415,7 +477,7 @@ Regras obrigatórias:
   corpo = corpo.replace(/\n#{2,3} /g, (m) => {
     nTitulos++;
     if (nTitulos === 2) {
-      return `\n\n> 💡 **Quer implementar isso na sua empresa?** Conheça os serviços da [Benesse Gestão Esportiva](https://www.benessegestaoesportiva.com.br) e solicite uma proposta.\n${m}`;
+      return `\n\n> 💡 **Quer implementar isso?** Veja como funciona o serviço de [${servico.nome}](${servico.url}) da Benesse Gestão Esportiva e solicite uma proposta.\n${m}`;
     }
     return m;
   });
@@ -469,5 +531,14 @@ Regras obrigatórias:
 
 main().catch(err => {
   console.error('Erro fatal:', err);
+  const msg = String((err && err.message) || err);
+  let motivo = 'erro ao gerar o post (ver log no GitHub Actions)';
+  if (/credit balance/i.test(msg)) motivo = 'acabaram os créditos da API da Anthropic (Claude) — recarregar em https://platform.claude.com';
+  else if (/refusal/i.test(msg)) motivo = 'o Claude recusou o tema da semana — rodar de novo ou trocar o tema';
+  else if (/402|Payment Required|prepayment|credits/i.test(msg)) motivo = 'acabaram os créditos da API do Gemini — recarregar em https://ai.studio/projects';
+  else if (/x-api-key|API key|API_KEY_INVALID|authentication|401|403/i.test(msg)) motivo = `chave da API ${PROVEDOR} inválida ou sem permissão`;
+  else if (/quota|429|RESOURCE_EXHAUSTED|rate limit/i.test(msg)) motivo = `limite de uso da API ${PROVEDOR} atingido`;
+  console.error(`\n>>> MOTIVO: ${motivo}`);
+  if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, `MOTIVO_FALHA=${motivo}\n`);
   process.exit(1);
 });

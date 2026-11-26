@@ -39,6 +39,17 @@ gestão de spa e academias. Posts publicados **automaticamente toda semana** por
       ergonomia, palestras, **atividades socioesportivas**, **exercício e burnout**, bem-estar.
 - Para postar manualmente: criar `.md` em `_posts/` (formato `AAAA-MM-DD-titulo.md` com front matter) e push.
 
+## IA que escreve o post (atualizado 26/11/2026)
+- Se o secret **`ANTHROPIC_API_KEY`** existir → o post é escrito pelo **Claude** (`claude-opus-5-5`, effort high,
+  streaming, `fallbacks: "default"` se o modelo recusar). Sem ele → **Gemini** (`gemini-2.5-flash`), como antes.
+- Motivo da troca: de 09/11 a 23/11 os 3 posts automáticos FALHARAM com **402 — créditos pré-pagos do Gemini esgotados**.
+- Se falhar, o passo "Avisar falha no WhatsApp" manda o motivo (`MOTIVO_FALHA`: créditos, chave inválida, recusa etc.).
+- Cada post leva link para a **página do serviço** no site principal (mapa `PAGINA_SERVICO` em `gerar-post.js`,
+  URLs conferidas em 200) e o rodapé de `post.html` lista os principais serviços.
+- PubMed agora repete a busca (3 tentativas) quando o NCBI devolve HTML de erro.
+- SEO: `jekyll-sitemap` gera `/sitemap.xml`; `robots.txt` aponta para ele; `/admin` fora do sitemap.
+  Pendente do usuário: cadastrar o blog no Google Search Console e enviar o sitemap.
+
 ## Auto-post no LinkedIn (Make.com)
 - **Feed RSS** (`jekyll-feed` → `/feed.xml`) alimenta um cenário no **Make.com** (conta login Google `drptze@gmail.com`).
 - Cenário **"Blog Benesse → LinkedIn (perfil + página)"**: RSS → "Create a User Text Post" (perfil **profzeluizceo**)

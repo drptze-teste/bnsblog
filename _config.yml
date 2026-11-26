@@ -5,12 +5,22 @@ baseurl: ""
 
 exclude:
   - README.md
+  - CLAUDE.md
+  - INSTRUCOES-INTEGRACAO.md
   - Gemfile
   - Gemfile.lock
   - node_modules/
 
 permalink: /blog/:year/:month/:day/:title/
 
+# painel /admin fora do sitemap (também bloqueado no robots.txt)
+defaults:
+  - scope:
+      path: "admin"
+    values:
+      sitemap: false
+
 # RSS feed (jekyll-feed) — gera /feed.xml, usado para automação (LinkedIn via Make/Zapier/Buffer)
 plugins:
   - jekyll-feed
+  - jekyll-sitemap   # gera /sitemap.xml para o Google (suportado nativamente pelo GitHub Pages)
