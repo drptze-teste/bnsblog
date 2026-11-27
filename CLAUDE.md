@@ -91,3 +91,8 @@ gestão de spa e academias. Posts publicados **automaticamente toda semana** por
 - Make (cenário 5507210, team 205773, us2.make.com): RSS → **HTTP "Baixar um arquivo"** (URL = Image URL do item)
   → LinkedIn perfil e página com **Tipo de mídia = Artigo** (URL, Título, Descrição = Resumo, Miniatura = arquivo do HTTP).
   O texto do post continua o mesmo (título + resumo + link + hashtags).
+
+## Comentários (27/11/2026)
+- Área de comentários abaixo de cada post (`_layouts/post.html`), servida por `https://comentarios-benesse.web.app/comentarios.js`
+  (projeto Firebase `comentarios-benesse`, código em `Downloads/comentarios-benesse`). Leitor comenta sem login; tudo entra
+  como pendente. **Moderação:** https://comentarios-benesse.web.app/moderar/ (login Google drptze@gmail.com).
