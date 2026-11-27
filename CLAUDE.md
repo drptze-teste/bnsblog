@@ -84,3 +84,10 @@ gestão de spa e academias. Posts publicados **automaticamente toda semana** por
     (compartilha a URL) e não "Text Post" puro — o LinkedIn monta a imagem a partir do `og:image` da URL.
   - LinkedIn guarda cache do preview: para forçar atualização, usar o **Post Inspector**
     (https://www.linkedin.com/post-inspector/) com a URL da matéria.
+
+## LinkedIn com imagem (27/11/2026)
+- Cada post gera um cartão 1200x627 (`.github/scripts/cartao-social.js`, sharp): foto + DESTAQUE (frase do Claude) + título.
+  Vai no front matter `image:` → og:image + `media:thumbnail` do feed. Sem cartão, usa o logo (o Make precisa de imagem).
+- Make (cenário 5507210, team 205773, us2.make.com): RSS → **HTTP "Baixar um arquivo"** (URL = Image URL do item)
+  → LinkedIn perfil e página com **Tipo de mídia = Artigo** (URL, Título, Descrição = Resumo, Miniatura = arquivo do HTTP).
+  O texto do post continua o mesmo (título + resumo + link + hashtags).

@@ -502,9 +502,11 @@ Regras obrigatórias:
     await gerarCartao({ fotoUrl: capa.url, destaque, titulo, saida: path.join(process.cwd(), imagemArquivo) });
     console.log(`Cartão social: ${imagemArquivo}`);
   } catch (e) {
-    console.log(`Cartão social não gerado (${e.message}) — seguindo sem ele.`);
+    console.log(`Cartão social não gerado (${e.message}) — usando o logo como imagem.`);
     imagemArquivo = '';
   }
+  // O Make (LinkedIn) baixa a imagem do feed: sempre precisa existir uma, mesmo sem cartão
+  const imagemFeed = imagemArquivo ? `/${imagemArquivo}` : '/images/logo-benesse.png';
 
   const frontMatter = [
     '---',
@@ -514,7 +516,7 @@ Regras obrigatórias:
     `excerpt: "${resumo}"`,
     'author: "Equipe Benesse Gestão Esportiva"',
     `cover: "${capa.url}"`,
-    ...(imagemArquivo ? [`image: "/${imagemArquivo}"`] : []), // og:image e miniatura do feed (Make/LinkedIn)
+    `image: "${imagemFeed}"`, // og:image e miniatura do feed (o Make baixa e usa no LinkedIn)
     '---',
     '',
   ].join('\n');
