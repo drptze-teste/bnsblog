@@ -22,7 +22,7 @@ jobs:
           node-version: '22'
 
       - name: Instalar dependências
-        run: npm install @google/generative-ai google-trends-api @anthropic-ai/sdk
+        run: npm install @google/generative-ai google-trends-api @anthropic-ai/sdk sharp
         working-directory: .github/scripts
 
       - name: Gerar post com Gemini + Google Trends
@@ -37,6 +37,7 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add "$NOME_ARQUIVO"
+          if [ -n "$IMAGEM_ARQUIVO" ]; then git add "$IMAGEM_ARQUIVO"; fi
           git commit -m "[bot] Post automático - semana $SEMANA — $TEMA"
           git push
 

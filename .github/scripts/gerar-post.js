@@ -369,7 +369,8 @@ ${contextoEstudo}
 Responda EXATAMENTE neste formato, sem nada antes nem depois:
 
 TITULO: <título ORIGINAL que usa ESTE estilo nesta semana: ${estiloTitulo}>
-RESUMO: Uma frase que desperta curiosidade e resume o benefício principal (sem aspas)
+RESUMO: Uma frase que desperta curiosidade e resume o benefício principal (sem aspas). É a chamada usada no LinkedIn: comece pelo dado ou pela tensão mais forte do texto, nunca por "Neste artigo" ou "Descubra".
+DESTAQUE: Frase curtíssima (máx. 8 palavras, sem aspas) para estampar na imagem de capa — o número ou achado mais chamativo do post (ex.: "Estudo com 2,4 milhões de adultos em 69 países"). Se não houver dado, uma provocação curta.
 CORPO:
 [Abertura de 2-4 linhas que fisga o leitor. Se houver um achado de pesquisa acima, ABRA com esse dado — explicado de forma simples e conectado à realidade de empresas, condomínios ou RH. Senão, abra com uma cena do dia a dia corporativo ou uma pergunta que o gestor reconheça.]
 
@@ -452,12 +453,15 @@ Regras obrigatórias:
 
   const titulo = mTitulo ? limpaAspas(mTitulo[1]) : temaDestaque;
   const resumo = mResumo ? limpaAspas(mResumo[1]) : `Novidades sobre ${temaDestaque} da Benesse Gestão Esportiva.`;
+  const mDestaque = bruto.match(/\**DESTAQUE:\**\s*(.+)/i);
+  const destaque = mDestaque ? limpaAspas(mDestaque[1]).replace(/\*/g, '') : '';
 
   let corpo = mCorpo ? mCorpo[1] : bruto;
   corpo = corpo
     .replace(/^---[\s\S]*?---/, '')
     .replace(/^\s*TITULO:.*$/gim, '')
     .replace(/^\s*RESUMO:.*$/gim, '')
+    .replace(/^\s*\**DESTAQUE:.*$/gim, '')
     .replace(/^\s*CORPO:\s*$/gim, '')
     .replace(/^\s*hashtags?:.*$/gim, '')
     .replace(/\{\{|\{%/g, (m) => m.split('').join(' ')) // evita quebrar o build do Jekyll (Liquid)
@@ -490,6 +494,18 @@ Regras obrigatórias:
     corpo += `\n\n---\n\n*Fonte científica: ${link}. ${estudo.journal}, ${estudo.ano}. Via PubMed.*\n`;
   }
 
+  // Cartão de compartilhamento (LinkedIn/WhatsApp): foto + destaque + título. Se falhar, o post sai sem ele.
+  let imagemArquivo = '';
+  try {
+    const { gerarCartao } = require('./cartao-social');
+    imagemArquivo = `images/og/${dataHoje}-semana-${String(semana).padStart(2, '0')}.jpg`;
+    await gerarCartao({ fotoUrl: capa.url, destaque, titulo, saida: path.join(process.cwd(), imagemArquivo) });
+    console.log(`Cartão social: ${imagemArquivo}`);
+  } catch (e) {
+    console.log(`Cartão social não gerado (${e.message}) — seguindo sem ele.`);
+    imagemArquivo = '';
+  }
+
   const frontMatter = [
     '---',
     'layout: post',
@@ -498,6 +514,7 @@ Regras obrigatórias:
     `excerpt: "${resumo}"`,
     'author: "Equipe Benesse Gestão Esportiva"',
     `cover: "${capa.url}"`,
+    ...(imagemArquivo ? [`image: "/${imagemArquivo}"`] : []), // og:image e miniatura do feed (Make/LinkedIn)
     '---',
     '',
   ].join('\n');
@@ -522,6 +539,7 @@ Regras obrigatórias:
   const envFile = process.env.GITHUB_ENV;
   if (envFile) {
     fs.appendFileSync(envFile, `NOME_ARQUIVO=${nomeArquivo}\n`);
+    fs.appendFileSync(envFile, `IMAGEM_ARQUIVO=${imagemArquivo}\n`);
     fs.appendFileSync(envFile, `SEMANA=${semana}\n`);
     fs.appendFileSync(envFile, `TEMA=${temaSanitizado}\n`);
     fs.appendFileSync(envFile, `TITULO=${titulo}\n`);
