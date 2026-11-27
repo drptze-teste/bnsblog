@@ -96,3 +96,9 @@ gestão de spa e academias. Posts publicados **automaticamente toda semana** por
 - Área de comentários abaixo de cada post (`_layouts/post.html`), servida por `https://comentarios-benesse.web.app/comentarios.js`
   (projeto Firebase `comentarios-benesse`, código em `Downloads/comentarios-benesse`). Leitor comenta sem login; tudo entra
   como pendente. **Moderação:** https://comentarios-benesse.web.app/moderar/ (login Google drptze@gmail.com).
+
+## Verificação diária dos blogs (27/11/2026)
+- `.github/workflows/verificar-blogs.yml` roda **todo dia 19h30 Brasília**: confere pelo sitemap se os 4 blogs (Benesse seg,
+  Pilates seg, Estética qui, Do Right qua) publicaram nos últimos 8 dias e lê o contador público de comentários
+  pendentes (`contadores/pendentes` no Firebase comentarios-benesse). Manda WhatsApp (CallMeBot) só se houver algo.
+  Teste manual: Actions → "Verificação diária dos blogs" → Run workflow → marcar "forcar".

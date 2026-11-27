@@ -1,0 +1,30 @@
+name: Verificação diária dos blogs
+
+# Confere os 4 blogs (publicação semanal) e os comentários pendentes; avisa no WhatsApp se houver algo.
+on:
+  schedule:
+    - cron: '30 22 * * *'   # todo dia às 19h30 de Brasília (depois das publicações das 15h)
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Mandar o resumo no WhatsApp mesmo sem nada pendente (teste)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verificar blogs e comentários
+        env:
+          WHATSAPP_PHONE: ${{ secrets.WHATSAPP_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          FORCAR_AVISO: ${{ github.event.inputs.forcar }}
+        run: node .github/scripts/verificar-blogs.js
