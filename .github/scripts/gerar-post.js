@@ -390,6 +390,7 @@ Links obrigatórios — insira naturalmente no texto em pelo menos 3 pontos dife
 - Exemplo de callout: > 💡 Acompanhe dicas de bem-estar corporativo no nosso Instagram: [@benessegestaoesportiva](https://instagram.com/benessegestaoesportiva)
 
 Regras obrigatórias:
+- PERGUNTA AO LEITOR: termine o texto com uma pergunta aberta e concreta para o leitor responder nos comentários (sobre a experiência dele com o tema), em itálico, numa linha própria
 - Não use front matter YAML
 - Não escreva "hashtags" nem "tags"
 - Não inclua imagens (serão inseridas depois)
